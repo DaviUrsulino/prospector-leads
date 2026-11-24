@@ -115,16 +115,6 @@ export async function dispararMensagemBusca(buscaId: string): Promise<{ total: n
   return resp.json();
 }
 
-export async function confirmarInteresse(buscaId: string, leadId: string, valor: boolean): Promise<Lead> {
-  const resp = await fetch(`${API_URL}/buscas/${buscaId}/leads/${leadId}/confirmou-interesse?valor=${valor}`, {
-    method: "PATCH",
-  });
-  if (!resp.ok) {
-    throw new Error(`Falha ao confirmar interesse: ${resp.status}`);
-  }
-  return resp.json();
-}
-
 export async function alternarFavorito(buscaId: string, leadId: string, valor: boolean): Promise<Lead> {
   const resp = await fetch(`${API_URL}/buscas/${buscaId}/leads/${leadId}/favorito?valor=${valor}`, {
     method: "PATCH",
