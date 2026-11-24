@@ -67,6 +67,23 @@ async def _buscar_e_salvar(termo: str, quantidade: int, db) -> list[LeadEncontra
     return list(busca.leads)
 
 
+async def _buscar_categoria(termos: list[str], quantidade: int, db) -> list[LeadEncontrado]:
+    """Tenta termos em ordem aleatória até completar `quantidade` leads novos."""
+    termos_embaralhados = random.sample(termos, len(termos))
+    acumulados: list[LeadEncontrado] = []
+    for termo in termos_embaralhados:
+        if len(acumulados) >= quantidade:
+            break
+        faltam = quantidade - len(acumulados)
+        encontrados = await _buscar_e_salvar(termo, faltam, db)
+        acumulados += encontrados
+        if encontrados:
+            logger.info(f"  {termo}: {len(encontrados)} leads")
+        else:
+            logger.info(f"  {termo}: esgotado")
+    return acumulados
+
+
 async def executar_disparo_diario() -> None:
     # Horário de início aleatório entre 8:30 e 10:30 — sorteia delay inicial
     agora = datetime.now(timezone.utc).astimezone()
@@ -85,10 +102,8 @@ async def executar_disparo_diario() -> None:
     logger.info("Iniciando disparo automático diário")
     db = SessionLocal()
     try:
-        termo_saude = random.choice(TERMOS_SAUDE)
-        termo_outro = random.choice(TERMOS_OUTROS)
-        leads_saude = await _buscar_e_salvar(termo_saude, 20, db)
-        leads_outros = await _buscar_e_salvar(termo_outro, 20, db)
+        leads_saude = await _buscar_categoria(TERMOS_SAUDE, 20, db)
+        leads_outros = await _buscar_categoria(TERMOS_OUTROS, 20, db)
         # Extrai dados em dicts antes de fechar a session
         leads = [
             {"id": l.id, "nome": l.nome, "numero": l.whatsapp_direto or l.telefone}
