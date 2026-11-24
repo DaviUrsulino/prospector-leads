@@ -15,6 +15,7 @@ from app.services import whatsapp
 from app.services.dedup import filtrar_leads_novos, remover_duplicatas_do_lote
 from app.services.enrichment import enriquecer_leads
 from app.services.places import buscar_leads
+from app.services.regioes import regioes_extras
 
 logger = logging.getLogger(__name__)
 
@@ -46,9 +47,14 @@ DELAY_MAX_S = 900
 
 async def _buscar_e_salvar(termo: str, quantidade: int, db) -> list[LeadEncontrado]:
     cidade = "Brasília"
-    leads_raw = await buscar_leads(cidade, termo, quantidade)
-    leads_raw = remover_duplicatas_do_lote(leads_raw)
-    leads_raw = filtrar_leads_novos(db, leads_raw)
+    areas = [cidade] + regioes_extras(cidade)
+    leads_raw: list[dict] = []
+    for area in areas:
+        if len(leads_raw) >= quantidade:
+            break
+        leads_raw += await buscar_leads(area, termo, quantidade)
+        leads_raw = remover_duplicatas_do_lote(leads_raw)
+        leads_raw = filtrar_leads_novos(db, leads_raw)
     leads_raw = leads_raw[:quantidade]
     if not leads_raw:
         return []

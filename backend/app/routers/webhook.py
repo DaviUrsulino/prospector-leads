@@ -2,10 +2,11 @@
 Recebe eventos do Evolution API via webhook.
 Quando chega resposta de um lead que recebeu primeiro contato,
 dispara segundo contato automaticamente.
+Ignora respostas automáticas (auto-responders) que chegam em menos de 30 min.
 """
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Request
 
@@ -48,6 +49,15 @@ async def _processar_resposta(numero_fmt: str) -> None:
                 break
 
         if not alvo:
+            return
+
+        # Ignora se resposta veio menos de 30 min após o primeiro contato (auto-responder)
+        agora = datetime.now(timezone.utc)
+        enviado_em = alvo.mensagem_enviada_em
+        if enviado_em.tzinfo is None:
+            enviado_em = enviado_em.replace(tzinfo=timezone.utc)
+        if agora - enviado_em < timedelta(minutes=30):
+            logger.info(f"Resposta de {alvo.nome} em menos de 30 min — provável auto-responder, ignorando")
             return
 
         logger.info(f"Resposta recebida de {alvo.nome} — enviando segundo contato")
