@@ -19,6 +19,8 @@ export type Lead = {
   favorito: boolean;
   contatado: boolean;
   mensagem_enviada_em: string | null;
+  confirmou_interesse: boolean;
+  segundo_contato_enviado_em: string | null;
   website: string | null;
   instagram: string | null;
   linkedin: string | null;
@@ -109,6 +111,16 @@ export async function dispararMensagemBusca(buscaId: string): Promise<{ total: n
   });
   if (!resp.ok) {
     throw new Error(`Falha ao disparar busca: ${resp.status}`);
+  }
+  return resp.json();
+}
+
+export async function confirmarInteresse(buscaId: string, leadId: string, valor: boolean): Promise<Lead> {
+  const resp = await fetch(`${API_URL}/buscas/${buscaId}/leads/${leadId}/confirmou-interesse?valor=${valor}`, {
+    method: "PATCH",
+  });
+  if (!resp.ok) {
+    throw new Error(`Falha ao confirmar interesse: ${resp.status}`);
   }
   return resp.json();
 }

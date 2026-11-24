@@ -47,6 +47,23 @@ async def _enviar_texto(numero_fmt: str, texto: str) -> None:
         resp.raise_for_status()
 
 
+_BLOCOS_SEGUNDO_CONTATO = [
+    "*Veja como funciona*:\n\n🎙️ A participação é uma cortesia, sem custo para gravar. A conversa é conduzida pelo Marcos Oliveira, com o tema escolhido pelo convidado, e a pauta alinhada previamente.",
+    "📍 Gravamos no nosso estúdio, na 707 Norte, em Brasília. A conversa dura cerca de 30 minutos, mas pedimos que reserve aproximadamente 1 hora da sua agenda.",
+    "🎬 Não é ao vivo. O episódio passa por edição e depois é publicado no nosso canal do YouTube. Enviamos o link em até 7 dias para que o convidado também possa compartilhar em suas redes sociais, e canal de comunicação.",
+]
+
+
+async def enviar_segundo_contato(numero: str) -> None:
+    if not settings.evolution_api_key:
+        raise ValueError("EVOLUTION_API_KEY não configurada")
+    numero_fmt = _formatar_numero(numero)
+    for i, bloco in enumerate(_BLOCOS_SEGUNDO_CONTATO):
+        await _enviar_texto(numero_fmt, bloco)
+        if i < len(_BLOCOS_SEGUNDO_CONTATO) - 1:
+            await asyncio.sleep(random.uniform(6, 9))
+
+
 async def enviar_mensagens(numero: str, nome: str) -> None:
     if not settings.evolution_api_key:
         raise ValueError("EVOLUTION_API_KEY não configurada")

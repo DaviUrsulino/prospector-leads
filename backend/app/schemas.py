@@ -49,6 +49,8 @@ class LeadEncontradoOut(BaseModel):
     favorito: bool
     contatado: bool
     mensagem_enviada_em: datetime | None
+    confirmou_interesse: bool
+    segundo_contato_enviado_em: datetime | None
     website: str | None
     instagram: str | None
     linkedin: str | None

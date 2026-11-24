@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { alternarContatado, alternarFavorito, dispararMensagemBusca, dispararMensagemLead, type Lead } from "@/lib/api";
+import { alternarContatado, alternarFavorito, confirmarInteresse, dispararMensagemBusca, dispararMensagemLead, type Lead } from "@/lib/api";
 
 export function LeadsTable({ buscaId, leadsIniciais }: { buscaId: string; leadsIniciais: Lead[] }) {
   const [leads, setLeads] = useState(leadsIniciais);
@@ -72,6 +72,20 @@ export function LeadsTable({ buscaId, leadsIniciais }: { buscaId: string; leadsI
       setBatchStatus("Falha ao iniciar disparo. Verifique a configuração do WhatsApp.");
     } finally {
       setDisparandoBatch(false);
+    }
+  }
+
+  async function toggleConfirmouInteresse(leadId: string, novoValor: boolean) {
+    setLeads((prev) =>
+      prev.map((l) => (l.id === leadId ? { ...l, confirmou_interesse: novoValor } : l))
+    );
+    try {
+      const leadAtualizado = await confirmarInteresse(buscaId, leadId, novoValor);
+      setLeads((prev) => prev.map((l) => (l.id === leadId ? leadAtualizado : l)));
+    } catch {
+      setLeads((prev) =>
+        prev.map((l) => (l.id === leadId ? { ...l, confirmou_interesse: !novoValor } : l))
+      );
     }
   }
 
@@ -150,6 +164,8 @@ export function LeadsTable({ buscaId, leadsIniciais }: { buscaId: string; leadsI
             <tr>
               <th></th>
               <th>Contatado</th>
+              <th>Confirmou</th>
+              <th>2º Contato</th>
               <th>Enviar</th>
               <th>Nome</th>
               <th>Telefone</th>
@@ -173,6 +189,29 @@ export function LeadsTable({ buscaId, leadsIniciais }: { buscaId: string; leadsI
                     title={lead.contatado ? "Desmarcar contatado" : "Marcar como contatado"}
                     style={{ width: "1rem", height: "1rem", cursor: "pointer", accentColor: "#ca8a04" }}
                   />
+                </td>
+                <td style={{ textAlign: "center" }}>
+                  <input
+                    type="checkbox"
+                    checked={lead.confirmou_interesse}
+                    onChange={(e) => toggleConfirmouInteresse(lead.id, e.target.checked)}
+                    title={lead.confirmou_interesse ? "Desmarcar confirmação" : "Lead confirmou interesse"}
+                    style={{ width: "1rem", height: "1rem", cursor: "pointer", accentColor: "#16a34a" }}
+                  />
+                </td>
+                <td style={{ textAlign: "center" }}>
+                  {lead.segundo_contato_enviado_em ? (
+                    <span
+                      title={`2º contato enviado em ${new Date(lead.segundo_contato_enviado_em + "Z").toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
+                      style={{ fontSize: "1rem" }}
+                    >
+                      ✅
+                    </span>
+                  ) : lead.confirmou_interesse ? (
+                    <span style={{ fontSize: "0.75rem", color: "#ca8a04" }}>aguardando...</span>
+                  ) : (
+                    "—"
+                  )}
                 </td>
                 <td style={{ textAlign: "center" }}>
                   {lead.mensagem_enviada_em ? (
