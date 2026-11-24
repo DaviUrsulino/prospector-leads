@@ -15,14 +15,14 @@ from app.routers.buscas import limiter, router as buscas_router
 from app.routers.webhook import router as webhook_router
 from app.services.auto_disparo import executar_disparo_diario
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error")
 
 
 async def _registrar_webhook() -> None:
     if not settings.webhook_url or not settings.evolution_api_key:
-        print("[webhook] WEBHOOK_URL ou EVOLUTION_API_KEY não definida — pulando", flush=True)
+        logger.warning("[webhook] WEBHOOK_URL ou EVOLUTION_API_KEY não definida — pulando")
         return
-    print(f"[webhook] Registrando: {settings.webhook_url}", flush=True)
+    logger.warning(f"[webhook] Registrando: {settings.webhook_url}")
     url = f"{settings.evolution_api_url}/webhook/set/{settings.evolution_instance}"
     payload = {
         "url": settings.webhook_url,
@@ -34,9 +34,9 @@ async def _registrar_webhook() -> None:
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             resp = await client.post(url, json=payload, headers=headers)
-            print(f"[webhook] Resposta: {resp.status_code} {resp.text[:300]}", flush=True)
+            logger.warning(f"[webhook] Resposta Evolution: {resp.status_code} {resp.text[:300]}")
     except Exception as exc:
-        print(f"[webhook] Erro: {exc}", flush=True)
+        logger.warning(f"[webhook] Erro: {exc}")
 
 
 @asynccontextmanager
