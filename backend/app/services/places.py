@@ -60,7 +60,7 @@ async def buscar_leads(cidade: str, termo: str, quantidade_alvo: int) -> list[di
 
     leads: list[dict] = []
 
-    async with httpx.AsyncClient(timeout=10) as client:
+    async with httpx.AsyncClient(timeout=30) as client:
         primeira_pagina = True
         while len(leads) < quantidade_alvo:
             if not primeira_pagina:

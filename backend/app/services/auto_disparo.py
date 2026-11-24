@@ -58,7 +58,11 @@ async def _buscar_e_salvar(termo: str, quantidade: int, db) -> list[LeadEncontra
     leads_raw = leads_raw[:quantidade]
     if not leads_raw:
         return []
-    leads_raw = await enriquecer_leads(leads_raw)
+    try:
+        leads_raw = await enriquecer_leads(leads_raw)
+    except Exception as exc:
+        logger.warning(f"Enriquecimento falhou ({termo}): {exc} — usando leads sem enriquecimento")
+
     busca = Busca(cidade=cidade, termo=termo, quantidade_alvo=quantidade)
     busca.leads = [LeadEncontrado(**lead, ordem=i) for i, lead in enumerate(leads_raw)]
     db.add(busca)
@@ -75,12 +79,13 @@ async def _buscar_categoria(termos: list[str], quantidade: int, db) -> list[Lead
         if len(acumulados) >= quantidade:
             break
         faltam = quantidade - len(acumulados)
-        encontrados = await _buscar_e_salvar(termo, faltam, db)
+        try:
+            encontrados = await _buscar_e_salvar(termo, faltam, db)
+        except Exception as exc:
+            logger.warning(f"  {termo}: erro na busca — {exc}")
+            continue
         acumulados += encontrados
-        if encontrados:
-            logger.info(f"  {termo}: {len(encontrados)} leads")
-        else:
-            logger.info(f"  {termo}: esgotado")
+        logger.warning(f"  {termo}: {len(encontrados)} leads encontrados")
     return acumulados
 
 

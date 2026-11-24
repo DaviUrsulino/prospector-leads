@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 async def _registrar_webhook() -> None:
     if not settings.webhook_url or not settings.evolution_api_key:
-        logger.info("WEBHOOK_URL ou EVOLUTION_API_KEY não definida — webhook não registrado")
+        logger.warning("WEBHOOK_URL ou EVOLUTION_API_KEY não definida — webhook não registrado")
         return
     url = f"{settings.evolution_api_url}/webhook/set/{settings.evolution_instance}"
     payload = {
@@ -34,7 +34,7 @@ async def _registrar_webhook() -> None:
         async with httpx.AsyncClient(timeout=10) as client:
             resp = await client.post(url, json=payload, headers=headers)
             if resp.is_success:
-                logger.info(f"Webhook registrado: {settings.webhook_url}")
+                logger.warning(f"Webhook registrado: {settings.webhook_url}")
             else:
                 logger.warning(f"Falha ao registrar webhook: {resp.status_code} {resp.text[:200]}")
     except Exception as exc:
