@@ -2,7 +2,7 @@
 Recebe eventos do Evolution API via webhook.
 Quando chega resposta de um lead que recebeu primeiro contato,
 dispara segundo contato automaticamente.
-Ignora respostas automáticas (auto-responders) que chegam em menos de 30 min.
+Ignora respostas automáticas (tempo < 15 min ou texto com padrão de bot).
 """
 import logging
 import re
@@ -26,7 +26,27 @@ def _normalizar_numero(jid: str) -> str:
     return digitos
 
 
-async def _processar_resposta(numero_fmt: str) -> None:
+_PADROES_BOT = re.compile(
+    r"atendimento autom[áa]tico|assistente virtual|robô|chatbot|"
+    r"horário de atendimento|fora do horário|em breve retornar|"
+    r"obrigado pelo contato|mensagem autom[áa]tica|atendente virtual|"
+    r"aguarde.*atendimento|retornaremos em breve",
+    re.IGNORECASE,
+)
+
+
+def _e_auto_responder(texto: str, enviado_em: datetime) -> bool:
+    agora = datetime.now(timezone.utc)
+    if enviado_em.tzinfo is None:
+        enviado_em = enviado_em.replace(tzinfo=timezone.utc)
+    if agora - enviado_em < timedelta(minutes=15):
+        return True
+    if _PADROES_BOT.search(texto):
+        return True
+    return False
+
+
+async def _processar_resposta(numero_fmt: str, texto_resposta: str) -> None:
     db = SessionLocal()
     try:
         lead = (
@@ -51,13 +71,8 @@ async def _processar_resposta(numero_fmt: str) -> None:
         if not alvo:
             return
 
-        # Ignora se resposta veio menos de 30 min após o primeiro contato (auto-responder)
-        agora = datetime.now(timezone.utc)
-        enviado_em = alvo.mensagem_enviada_em
-        if enviado_em.tzinfo is None:
-            enviado_em = enviado_em.replace(tzinfo=timezone.utc)
-        if agora - enviado_em < timedelta(minutes=30):
-            logger.info(f"Resposta de {alvo.nome} em menos de 30 min — provável auto-responder, ignorando")
+        if _e_auto_responder(texto_resposta, alvo.mensagem_enviada_em):
+            logger.info(f"Resposta de {alvo.nome} ignorada — provável auto-responder (texto: {texto_resposta[:80]!r})")
             return
 
         logger.info(f"Resposta recebida de {alvo.nome} — enviando segundo contato")
@@ -93,5 +108,11 @@ async def receber_evento(request: Request, background_tasks: BackgroundTasks):
         return {"ok": True}
 
     numero_fmt = _normalizar_numero(remote_jid)
-    background_tasks.add_task(_processar_resposta, numero_fmt)
+    message = data.get("message", {})
+    texto = (
+        message.get("conversation")
+        or message.get("extendedTextMessage", {}).get("text")
+        or ""
+    )
+    background_tasks.add_task(_processar_resposta, numero_fmt, texto)
     return {"ok": True}
