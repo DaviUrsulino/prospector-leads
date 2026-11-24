@@ -155,45 +155,6 @@ def set_contatado(busca_id: str, lead_id: str, valor: bool, db: Session = Depend
     return lead
 
 
-@router.patch("/{busca_id}/leads/{lead_id}/confirmou-interesse", response_model=schemas.LeadEncontradoOut)
-async def set_confirmou_interesse(
-    busca_id: str, lead_id: str, valor: bool, background_tasks: BackgroundTasks, db: Session = Depends(get_db)
-):
-    lead = (
-        db.query(models.LeadEncontrado)
-        .filter(models.LeadEncontrado.id == lead_id, models.LeadEncontrado.busca_id == busca_id)
-        .first()
-    )
-    if not lead:
-        raise HTTPException(status_code=404, detail="Lead não encontrado")
-    lead.confirmou_interesse = valor
-    db.commit()
-    db.refresh(lead)
-    if valor and not lead.segundo_contato_enviado_em:
-        numero = lead.whatsapp_direto or lead.telefone
-        if numero:
-            background_tasks.add_task(_enviar_segundo_contato_bg, lead_id, numero)
-    return lead
-
-
-async def _enviar_segundo_contato_bg(lead_id: str, numero: str) -> None:
-    import logging
-    logger = logging.getLogger(__name__)
-    db = SessionLocal()
-    try:
-        lead = db.query(models.LeadEncontrado).filter(models.LeadEncontrado.id == lead_id).first()
-        if not lead or lead.segundo_contato_enviado_em:
-            return
-        await whatsapp.enviar_segundo_contato(numero)
-        lead.segundo_contato_enviado_em = datetime.now(timezone.utc)
-        db.commit()
-        logger.info(f"Segundo contato enviado: {lead.nome}")
-    except Exception as exc:
-        logger.error(f"Erro segundo contato lead {lead_id}: {exc}")
-    finally:
-        db.close()
-
-
 @router.patch("/{busca_id}/leads/{lead_id}/favorito", response_model=schemas.LeadEncontradoOut)
 def set_favorito(busca_id: str, lead_id: str, valor: bool, db: Session = Depends(get_db)):
     lead = (

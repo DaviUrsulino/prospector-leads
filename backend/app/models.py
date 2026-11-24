@@ -42,8 +42,6 @@ class LeadEncontrado(Base):
     favorito = Column(Boolean, nullable=False, default=False)
     contatado = Column(Boolean, nullable=False, default=False)
     mensagem_enviada_em = Column(DateTime, nullable=True)
-    confirmou_interesse = Column(Boolean, nullable=False, default=False)
-    segundo_contato_enviado_em = Column(DateTime, nullable=True)
     website = Column(String, nullable=True)
     instagram = Column(String, nullable=True)
     linkedin = Column(String, nullable=True)

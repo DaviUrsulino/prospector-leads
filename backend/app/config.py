@@ -10,7 +10,6 @@ class Settings(BaseSettings):
     evolution_api_url: str = "http://vivavoz_evolution:8080"
     evolution_api_key: str | None = None
     evolution_instance: str = "vivavoz"
-    webhook_url: str | None = None  # ex: http://vivavoz_backend:8000/webhook/whatsapp
 
     class Config:
         env_file = ".env"

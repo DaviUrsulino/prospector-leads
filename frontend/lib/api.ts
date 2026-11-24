@@ -19,8 +19,6 @@ export type Lead = {
   favorito: boolean;
   contatado: boolean;
   mensagem_enviada_em: string | null;
-  confirmou_interesse: boolean;
-  segundo_contato_enviado_em: string | null;
   website: string | null;
   instagram: string | null;
   linkedin: string | null;

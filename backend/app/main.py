@@ -1,8 +1,6 @@
 import asyncio
-import logging
 from contextlib import asynccontextmanager
 
-import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,37 +10,12 @@ from slowapi.errors import RateLimitExceeded
 from app.config import settings
 from app.database import Base, engine
 from app.routers.buscas import limiter, router as buscas_router
-from app.routers.webhook import router as webhook_router
 from app.services.auto_disparo import executar_disparo_diario
-
-logger = logging.getLogger(__name__)
-
-
-async def _registrar_webhook() -> None:
-    if not settings.webhook_url or not settings.evolution_api_key:
-        logger.error("[webhook] WEBHOOK_URL ou EVOLUTION_API_KEY não definida — pulando")
-        return
-    logger.error(f"[webhook] Registrando: {settings.webhook_url}")
-    url = f"{settings.evolution_api_url}/webhook/set/{settings.evolution_instance}"
-    payload = {
-        "url": settings.webhook_url,
-        "webhook_by_events": True,
-        "webhook_base64": False,
-        "events": ["MESSAGES_UPSERT"],
-    }
-    headers = {"apikey": settings.evolution_api_key}
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            resp = await client.post(url, json=payload, headers=headers)
-            logger.error(f"[webhook] Resposta Evolution: {resp.status_code} {resp.text[:300]}")
-    except Exception as exc:
-        logger.error(f"[webhook] Erro: {exc}")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
-    await _registrar_webhook()
     scheduler = AsyncIOScheduler(timezone="America/Sao_Paulo")
     # Dispara às 8:00 todo dia útil — a função espera offset aleatório de até 2h internamente
     scheduler.add_job(executar_disparo_diario, "cron", day_of_week="mon-fri", hour=8, minute=0)
@@ -63,7 +36,6 @@ app.add_middleware(
 )
 
 app.include_router(buscas_router)
-app.include_router(webhook_router)
 
 
 @app.get("/health")
