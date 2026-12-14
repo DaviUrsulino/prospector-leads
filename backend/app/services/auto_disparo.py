@@ -2,20 +2,23 @@
 Disparo automático diário: 20 leads saúde + 20 leads outras áreas.
 Horário de início sorteia entre 8:30 e 10:30 (varia todo dia).
 Delay entre contatos: 5-15 min aleatório.
-Dentro de cada contato: 5 msgs com 6-9s entre elas (simula digitação).
+Dentro de cada contato: 6 msgs com 6-9s entre elas (simula digitação).
 """
 import asyncio
 import logging
 import random
 from datetime import datetime, timezone
 
+import httpx
+
 from app.database import SessionLocal
 from app.models import Busca, LeadEncontrado
 from app.services import whatsapp
+from app.services.osm_fallback import buscar_leads_osm
 from app.services.dedup import filtrar_leads_novos, remover_duplicatas_do_lote
 from app.services.enrichment import enriquecer_leads
-from app.services.places import buscar_leads
-from app.services.regioes import regioes_extras
+from app.services.places import buscar_leads, cota_esgotada
+from app.services.regioes import descarta_fora_do_df, regioes_ampliadas
 
 logger = logging.getLogger(__name__)
 
@@ -47,12 +50,27 @@ DELAY_MAX_S = 900
 
 async def _buscar_e_salvar(termo: str, quantidade: int, db) -> list[LeadEncontrado]:
     cidade = "Brasília"
-    areas = [cidade] + regioes_extras(cidade)
+    areas = [cidade] + regioes_ampliadas(cidade)
+    # Ordem aleatória: senão as mesmas áreas (já esgotadas) são re-buscadas
+    # todo dia e gastam pedidos da cota à toa.
+    random.shuffle(areas)
     leads_raw: list[dict] = []
     for area in areas:
         if len(leads_raw) >= quantidade:
             break
-        leads_raw += await buscar_leads(area, termo, quantidade)
+        try:
+            if cota_esgotada():
+                raise httpx.HTTPError("teto mensal de pedidos atingido")
+            novos = await buscar_leads(area, termo, quantidade)
+        except httpx.HTTPError as exc:
+            logger.error(f"Places API indisponível ({termo}, {area}): {exc} — usando OSM")
+            novos = await buscar_leads_osm(area, termo, quantidade)
+        novos = descarta_fora_do_df(novos, cidade)
+        # Só celular: fixo não tem WhatsApp e queimaria o lead no disparo
+        novos = [
+            l for l in novos if whatsapp.eh_celular(l.get("whatsapp_direto") or l.get("telefone"))
+        ]
+        leads_raw += novos
         leads_raw = remover_duplicatas_do_lote(leads_raw)
         leads_raw = filtrar_leads_novos(db, leads_raw)
     leads_raw = leads_raw[:quantidade]
@@ -91,7 +109,7 @@ async def _buscar_categoria(termos: list[str], quantidade: int, db) -> list[Lead
 
 async def executar_disparo_diario() -> None:
     # Horário de início aleatório entre 8:30 e 10:30 — sorteia delay inicial
-    agora = datetime.now(timezone.utc).astimezone()
+    agora = whatsapp.agora_br()
     hora_atual = agora.hour + agora.minute / 60
 
     # Janela permitida: 8:30 até 18:00
@@ -121,12 +139,11 @@ async def executar_disparo_diario() -> None:
         db.close()
 
     logger.info(
-        f"Disparo automático: {len(leads)} leads "
-        f"({n_saude} saúde [{termo_saude}] + {n_outros} outros [{termo_outro}])"
+        f"Disparo automático: {len(leads)} leads ({n_saude} saúde + {n_outros} outros)"
     )
 
     for i, lead in enumerate(leads):
-        agora = datetime.now(timezone.utc).astimezone()
+        agora = whatsapp.agora_br()
         if agora.hour >= 18:
             logger.info("Horário limite atingido (18:00), encerrando disparo.")
             break

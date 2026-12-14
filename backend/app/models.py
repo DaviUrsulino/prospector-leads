@@ -52,3 +52,12 @@ class LeadEncontrado(Base):
     ordem = Column(Integer, nullable=False, default=0)
 
     busca = relationship("Busca", back_populates="leads")
+
+
+class UsoPlaces(Base):
+    """Contador de pedidos à Places API por mês ("2026-12"), pra nunca passar da cota grátis."""
+
+    __tablename__ = "uso_places"
+
+    mes = Column(String(7), primary_key=True)
+    pedidos = Column(Integer, nullable=False, default=0)

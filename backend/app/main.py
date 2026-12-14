@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -11,6 +12,10 @@ from app.config import settings
 from app.database import Base, engine
 from app.routers.buscas import limiter, router as buscas_router
 from app.services.auto_disparo import executar_disparo_diario
+
+
+# Sem isso os logger.info do disparo (Enviado: ...) somem em produção
+logging.basicConfig(level=logging.INFO)
 
 
 @asynccontextmanager

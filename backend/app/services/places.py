@@ -1,8 +1,15 @@
 import asyncio
+import logging
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.config import settings
+from app.database import SessionLocal
+from app.models import UsoPlaces
+
+logger = logging.getLogger(__name__)
 
 PLACES_SEARCH_TEXT_URL = "https://places.googleapis.com/v1/places:searchText"
 # A Places API (New) demora um pouco pra ativar o nextPageToken; usar antes
@@ -19,6 +26,32 @@ FIELD_MASK = ",".join(
     ]
 )
 PAGE_SIZE = 20  # máximo aceito pelo Text Search (New) por página
+
+
+def _mes_atual() -> str:
+    return datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m")
+
+
+def cota_esgotada() -> bool:
+    """True se já gastamos o teto mensal de pedidos (mantém tudo dentro da cota grátis)."""
+    with SessionLocal() as db:
+        uso = db.get(UsoPlaces, _mes_atual())
+        return bool(uso and uso.pedidos >= settings.places_limite_mensal)
+
+
+def _registrar_pedido() -> bool:
+    """Conta 1 pedido no mês. Devolve False (sem contar) se o teto já foi atingido."""
+    with SessionLocal() as db:
+        mes = _mes_atual()
+        uso = db.get(UsoPlaces, mes)
+        if uso is None:
+            uso = UsoPlaces(mes=mes, pedidos=0)
+            db.add(uso)
+        if uso.pedidos >= settings.places_limite_mensal:
+            return False
+        uso.pedidos += 1
+        db.commit()
+        return True
 
 
 def _mock_leads(cidade: str, termo: str, quantidade_alvo: int) -> list[dict]:
@@ -67,6 +100,9 @@ async def buscar_leads(cidade: str, termo: str, quantidade_alvo: int) -> list[di
                 await asyncio.sleep(DELAY_PROXIMA_PAGINA_SEGUNDOS)
             primeira_pagina = False
 
+            if not _registrar_pedido():
+                logger.error("Teto mensal de pedidos à Places API atingido — pulando busca")
+                break
             resp = await client.post(PLACES_SEARCH_TEXT_URL, headers=headers, json=body)
             if not leads:
                 # primeira página: erro aqui é real, não tem leads pra preservar

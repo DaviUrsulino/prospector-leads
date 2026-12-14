@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     evolution_api_url: str = "http://vivavoz_evolution:8080"
     evolution_api_key: str | None = None
     evolution_instance: str = "vivavoz"
+    # Teto mensal de pedidos à Places API (cota grátis do SKU Enterprise = 1.000)
+    places_limite_mensal: int = 950
 
     class Config:
         env_file = ".env"
